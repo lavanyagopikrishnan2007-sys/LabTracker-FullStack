@@ -1,0 +1,34 @@
+import { useMemo, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { Plus, Search, Pencil, Trash2, X, Users } from "lucide-react";
+import { Badge, Button, Card, Input, Select } from "../components/ui";
+
+const emptyForm={name:"",age:"",gender:"",phone:"",email:""};
+function PatientDialog({ patient, onClose, onSave }) {
+  const [form,setForm]=useState(patient || emptyForm);
+  function change(e){setForm(current=>({...current,[e.target.name]:e.target.value}));}
+  function submit(e){e.preventDefault();onSave({...form,id:patient?.id || `PT-${Date.now().toString().slice(-6)}`,createdAt:patient?.createdAt || new Date().toLocaleDateString()});}
+  return <motion.div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}>
+    <motion.div role="dialog" aria-modal="true" aria-labelledby="patient-dialog-title" className="w-full max-w-xl rounded-2xl bg-white p-6 shadow-2xl" initial={{opacity:0,scale:.96,y:14}} animate={{opacity:1,scale:1,y:0}} exit={{opacity:0,scale:.97,y:8}} transition={{duration:.2}}>
+      <div className="mb-5 flex items-center justify-between"><div><h2 id="patient-dialog-title" className="text-lg font-bold text-slate-900">{patient?"Edit patient":"Register patient"}</h2><p className="mt-1 text-sm text-slate-500">Enter the patient's basic details.</p></div><button onClick={onClose} aria-label="Close dialog" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><X size={18}/></button></div>
+      <form onSubmit={submit} className="space-y-4"><Input label="Full name" name="name" value={form.name} onChange={change} required placeholder="e.g. Kavya Raman"/><div className="grid gap-4 sm:grid-cols-2"><Input label="Age" name="age" type="number" min="0" max="120" value={form.age} onChange={change} required placeholder="Age"/><Select label="Gender" name="gender" value={form.gender} onChange={change} required><option value="">Select gender</option><option>Female</option><option>Male</option><option>Other</option><option>Prefer not to say</option></Select></div><Input label="Phone number" name="phone" value={form.phone} onChange={change} required placeholder="Contact number"/><Input label="Email (optional)" name="email" type="email" value={form.email} onChange={change} placeholder="name@example.com"/><div className="flex justify-end gap-2 pt-2"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit">{patient?"Save changes":"Register patient"}</Button></div></form>
+    </motion.div>
+  </motion.div>;
+}
+
+export default function Patients({ patients, savePatient, deletePatient }) {
+  const [query,setQuery]=useState("");
+  const [dialog,setDialog]=useState(null);
+  const filtered=useMemo(()=>patients.filter(p=>`${p.id} ${p.name} ${p.phone}`.toLowerCase().includes(query.toLowerCase())),[patients,query]);
+  function save(p){savePatient(p);setDialog(null);}
+  function remove(p){if(window.confirm(`Delete ${p.name} from this browser's demo records?`))deletePatient(p.id);}
+  return <motion.div initial={{opacity:0,y:8}} animate={{opacity:1,y:0} } transition={{duration:.25}}>
+    <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="text-sm text-slate-500">Workspace / Patients</p><h1 className="mt-1 text-2xl font-bold text-slate-900">Patient management</h1><p className="mt-1 text-sm text-slate-500">Register and manage patient records.</p></div><Button onClick={()=>setDialog({mode:"new"})}><Plus size={17}/> Register patient</Button></div>
+    <div className="mb-5 grid gap-4 sm:grid-cols-2"><Card className="flex items-center gap-4 p-5"><span className="rounded-xl bg-brand-50 p-3 text-brand-700"><Users size={21}/></span><div><p className="text-sm text-slate-500">Total patients</p><p className="text-2xl font-bold text-slate-900">{patients.length}</p></div></Card><Card className="flex items-center gap-4 p-5"><span className="rounded-xl bg-emerald-50 p-3 text-emerald-700"><Users size={21}/></span><div><p className="text-sm text-slate-500">Visible records</p><p className="text-2xl font-bold text-slate-900">{filtered.length}</p></div></Card></div>
+    <Card className="overflow-hidden"><div className="flex flex-col gap-3 border-b border-slate-100 p-5 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="font-bold text-slate-900">Patient directory</h2><p className="mt-1 text-sm text-slate-500">Search, edit or remove demo records.</p></div><div className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2"><Search size={16} className="text-slate-400"/><input aria-label="Search patients" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search name, ID or phone..." className="w-full text-sm outline-none sm:w-56"/></div></div>
+      <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-400"><tr>{["Patient ID","Patient","Age / Gender","Phone","Registered","Status","Actions"].map(h=><th key={h} className="px-5 py-3 font-semibold">{h}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{filtered.map(p=><tr key={p.id} className="transition-colors hover:bg-brand-50/40"><td className="px-5 py-4 font-semibold text-brand-700">{p.id}</td><td className="px-5 py-4"><p className="font-semibold text-slate-800">{p.name}</p><p className="text-xs text-slate-400">{p.email || "No email added"}</p></td><td className="px-5 py-4 text-slate-600">{p.age} / {p.gender}</td><td className="px-5 py-4 text-slate-600">{p.phone}</td><td className="px-5 py-4 text-slate-500">{p.createdAt}</td><td className="px-5 py-4"><Badge>Registered</Badge></td><td className="px-5 py-4"><div className="flex gap-1"><button onClick={()=>setDialog(p)} aria-label={`Edit ${p.name}`} className="rounded-lg p-2 text-slate-500 transition hover:bg-brand-50 hover:text-brand-700"><Pencil size={16}/></button><button onClick={()=>remove(p)} aria-label={`Delete ${p.name}`} className="rounded-lg p-2 text-slate-500 transition hover:bg-rose-50 hover:text-rose-700"><Trash2 size={16}/></button></div></td></tr>)}</tbody></table>{filtered.length===0&&<div className="p-12 text-center text-sm text-slate-500">No patients found. Try another search or register a patient.</div>}</div>
+      <div className="border-t border-slate-100 px-5 py-4 text-xs text-slate-400">Showing {filtered.length} of {patients.length} records · Stored in this browser only</div>
+    </Card>
+    <AnimatePresence>{dialog&&<PatientDialog key={dialog.id||"new"} patient={dialog.mode==="new"?null:dialog} onClose={()=>setDialog(null)} onSave={save}/>}</AnimatePresence>
+  </motion.div>;
+}
